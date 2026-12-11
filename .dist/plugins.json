@@ -1,0 +1,11 @@
+[
+	{
+		"id": "alicesw",
+		"name": "AliceSW",
+		"site": "https://www.alicesw.com",
+		"lang": "中文, 汉语, 漢語",
+		"version": "0.2.5",
+		"url": "https://raw.githubusercontent.com/Karim8826/alicesw-lnreader/plugins/v3.0.0/.js/src/plugins/chinese/alicesw.js",
+		"iconUrl": "https://raw.githubusercontent.com/Karim8826/alicesw-lnreader/plugins/v3.0.0/public/static/coverNotAvailable.webp"
+	}
+]
