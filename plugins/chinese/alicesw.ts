@@ -1,4 +1,4 @@
-import { fetchText } from '@libs/fetch';
+import { fetchText, fetchViaWebview } from '@libs/fetch';
 import { Plugin } from '@/types/plugin';
 import { load as loadHTML } from 'cheerio';
 import { NovelStatus } from '@libs/novelStatus';
@@ -67,7 +67,7 @@ class AliceSWPlugin implements Plugin.PluginBase {
   id = 'alicesw';
   name = 'AliceSW';
   site = 'https://www.alicesw.com';
-  version = '0.2.3';
+  version = '0.2.4';
   icon = 'coverNotAvailable.webp';
   filters = undefined;
 
@@ -335,14 +335,45 @@ class AliceSWPlugin implements Plugin.PluginBase {
       throw new Error('[AliceSW] Invalid chapter path: ' + chapterPath);
     }
 
-    const $ = loadHTML(await this.getPage(this.site + path));
+    const chapterUrl = this.site + path;
+
+    // LNReader's authenticated WebView bridge uses the site's WebView cookie
+    // session, including a login performed in the visible AliceSW WebView.
+    let html = '';
+    try {
+      const webviewResponse = await fetchViaWebview(chapterUrl, {
+        timeoutMs: 30000,
+        settleMs: 500,
+      });
+      if (webviewResponse.ok) html = webviewResponse.html;
+    } catch {
+      // Public chapters can still load through the normal HTTP fallback.
+    }
+
+    if (!html) html = await this.getPage(chapterUrl);
+
+    const $ = loadHTML(html);
     let content = $(
       '[class*="ChapterContent_content"], #chapter-content, .chapter-content, .reader-content, [data-testid="chapter-content"]',
     ).first();
 
+    const pageText = cleanText($('body').text());
+    const authRequired =
+      /请先登录|请登录|登录后|登入后|登录继续|会员专享|付费章节|VIP章节|sign in to continue|log in to continue|authentication required/i.test(
+        pageText,
+      );
+
+    if (!content.length && authRequired) {
+      throw new Error(
+        '[AliceSW] Authentication required. Open this novel in AliceSW WebView, sign in, return to LNReader, then retry the chapter.',
+      );
+    }
+
     if (!content.length) content = $('main article').first();
     if (!content.length) content = $('main').first();
-    if (!content.length) throw new Error('[AliceSW] Chapter content not found');
+    if (!content.length) {
+      throw new Error('[AliceSW] Chapter content not found');
+    }
 
     content
       .find(
