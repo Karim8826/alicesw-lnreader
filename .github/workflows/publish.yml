@@ -36,17 +36,17 @@ jobs:
 
       - name: Install toolchain dependencies
         working-directory: toolchain
-        run: npm ci --omit=dev --ignore-scripts
+        run: npm ci
 
       - name: Build only the AliceSW plugin
         working-directory: toolchain
         run: |
-          find plugins -mindepth 2 -type f \\( -name '*.ts' -o -name '*.js' \\) ! -path 'plugins/chinese/alicesw.ts' -delete
+          find plugins -mindepth 2 -type f \( -name '*.ts' -o -name '*.js' \) ! -path 'plugins/chinese/alicesw.ts' -delete
           cp ../plugins/chinese/alicesw.ts plugins/chinese/alicesw.ts
           npm run build:compile
           USER_CONTENT_BASE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/plugins/v3.0.0" BRANCH="plugins/v3.0.0" npm run build:manifest
-          mkdir -p .js/src/plugins
-          cp -R .js/plugins .js/src/
+          mkdir -p .js/src
+          cp -R .js/plugins .js/src/plugins
           mkdir -p /tmp/alicesw-publish
           cp -R .dist public/static .js/src /tmp/alicesw-publish/
 
