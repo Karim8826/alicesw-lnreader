@@ -67,7 +67,7 @@ class AliceSWPlugin implements Plugin.PluginBase {
   id = 'alicesw';
   name = 'AliceSW';
   site = 'https://www.alicesw.com';
-  version = '0.1.0';
+  version = '0.2.0';
   icon = 'siteNotAvailable.png';
   filters = undefined;
 
@@ -150,93 +150,154 @@ class AliceSWPlugin implements Plugin.PluginBase {
     }
 
     const $ = loadHTML(await this.getPage(this.site + path));
-    const pageText = cleanText($('body').text());
     const rawName = cleanText(
-      $('h1').first().text() ||
+      $('h1[class*="page_title"]').first().text() ||
         $('meta[property="og:title"]').attr('content') ||
         '',
     );
     const rawCover =
       $('meta[property="og:image"]').attr('content') ||
-      $('.book-cover img').first().attr('src') ||
-      $('img[alt]').filter((_i, el) => $(el).attr('alt') === rawName).first().attr('src');
+      $('meta[name="twitter:image"]').attr('content');
 
-    const authorLink = $('a[href*="/author/"]').first();
-    let rawAuthor = cleanText(authorLink.text());
-    if (!rawAuthor) {
-      const authorLabel = $('body *')
-        .filter((_i, el) => $(el).children().length === 0 && cleanText($(el).text()) === '作者')
-        .first();
-      rawAuthor = cleanText(authorLabel.parent().text().replace(/^作者\s*/, ''));
-    }
+    const credits = $('div[class*="page_credit"]');
+    const rawAuthor = cleanText(
+      credits
+        .filter((_index, element) =>
+          cleanText($(element).find('span').first().text()) === '作者',
+        )
+        .first()
+        .text()
+        .replace(/^作者\s*/, ''),
+    );
+    const rawCategory = cleanText(
+      credits
+        .filter((_index, element) =>
+          cleanText($(element).find('span').first().text()) === '分类',
+        )
+        .first()
+        .text()
+        .replace(/^分类\s*/, ''),
+    );
 
-    const rawGenres = $('.work-tag, a[href*="category"], a[href*="tag"]')
-      .map((_i, el) => cleanText($(el).text()))
+    const rawSummary = cleanText(
+      $('p[class*="page_summary"]').first().text() ||
+        $('meta[property="og:description"]').attr('content') ||
+        $('meta[name="description"]').attr('content') ||
+        '',
+    );
+    const rawGenres = $('div[class*="page_tags"] .work-tag')
+      .map((_index, element) =>
+        cleanText(
+          $(element).find('.tag-label__name').first().text() ||
+            $(element).text(),
+        ),
+      )
       .get()
       .filter(Boolean);
     const uniqueGenres = Array.from(new Set(rawGenres));
 
-    let rawSummary =
-      $('meta[property="og:description"]').attr('content') ||
-      $('meta[name="description"]').attr('content') ||
-      '';
-    const introHeading = $('h2, h3').filter((_i, el) =>
-      cleanText($(el).text()).includes('作品简介'),
-    ).first();
-    if (introHeading.length) {
-      const introContainer = introHeading.parent();
-      const introText = cleanText(
-        introContainer.find('p').text() || introContainer.text().replace(introHeading.text(), ''),
-      );
-      if (introText) rawSummary = introText;
-    }
+    const stats = $('div[class*="page_stats"] span')
+      .map((_index, element) => cleanText($(element).text()))
+      .get()
+      .filter(Boolean);
+    const rawWordCount = stats.find(value => /字$/.test(value));
 
-    const rawStatus = /已完结|完结/.test(pageText)
+    const chapterHeading = $('h2')
+      .filter((_index, element) =>
+        cleanText($(element).text()).includes('章节目录'),
+      )
+      .first()
+      .text();
+    const chapterCountMatch = chapterHeading.match(/([\d,]+)\s*章/);
+    const totalChapterCount = chapterCountMatch
+      ? Number(chapterCountMatch[1].replace(/,/g, ''))
+      : undefined;
+
+    const badgeText = cleanText($('span[class*="page_badge"]').text());
+    const rawStatus = /已完结|完结/.test(badgeText)
       ? NovelStatus.Completed
-      : /连载中|连载/.test(pageText)
+      : /连载中|连载/.test(badgeText)
         ? NovelStatus.Ongoing
         : NovelStatus.Unknown;
 
+    // AliceSW server-renders a small initial chapter window. This source is
+    // intentionally a discovery/preview plugin, so expose only three chapters.
     const chapters: Plugin.ChapterItem[] = [];
-    const seenChapters = new Set<string>();
-    $('a[href^="/read/"]').each((_index, element) => {
-      const link = $(element);
-      const chapterPath = link.attr('href')?.trim();
-      let chapterName = cleanText(link.text());
-      if (!chapterPath || !/^\/read\/\d+/.test(chapterPath)) return;
+    $('a[class*="ChapterList_row"][href^="/read/"]')
+      .slice(0, 3)
+      .each((index, element) => {
+        const link = $(element);
+        const chapterPath = link.attr('href')?.trim();
+        const rawChapterName = cleanText(
+          link.find('[class*="ChapterList_title"]').first().text() ||
+            link.text(),
+        );
+        if (
+          !chapterPath ||
+          !/^\/read\/\d+/.test(chapterPath) ||
+          !rawChapterName
+        ) {
+          return;
+        }
 
-      chapterName = chapterName
-        .replace(/\s*[\d,.]+\s*字[\s\S]*$/, '')
-        .replace(/\s*·\s*\d{4}[./-]\d{1,2}[./-]\d{1,2}[\s\S]*$/, '')
-        .trim();
-      if (!chapterName || seenChapters.has(chapterPath)) return;
+        const numberMatch = rawChapterName.match(/第\s*(\d+(?:\.\d+)?)\s*章/);
+        const meta = cleanText(
+          link.find('[class*="ChapterList_meta"]').first().text(),
+        );
+        const dateMatch = meta.match(
+          /(\d{4})[./-](\d{1,2})[./-](\d{1,2})/,
+        );
 
-      seenChapters.add(chapterPath);
-      const numberMatch = chapterName.match(/第\s*(\d+(?:\.\d+)?)\s*章/);
-      chapters.push({
-        name: (chapterName),
-        path: chapterPath,
-        chapterNumber: numberMatch ? Number(numberMatch[1]) : chapters.length + 1,
+        chapters.push({
+          name: rawChapterName,
+          path: chapterPath,
+          chapterNumber: numberMatch ? Number(numberMatch[1]) : index + 1,
+          releaseTime: dateMatch
+            ? dateMatch
+                .slice(1)
+                .map(part => part.padStart(2, '0'))
+                .join('-')
+            : undefined,
+        });
       });
-    });
 
-    const [name, author, summary, genres, translatedChapters] = await Promise.all([
-      translateMetadata(rawName),
-      translateMetadata(rawAuthor),
-      translateMetadata(rawSummary),
-      translateMetadata(uniqueGenres.join(',')),
-      Promise.all(chapters.map(async chapter => ({
-        ...chapter,
-        name: (await translateMetadata(chapter.name)) || chapter.name,
-      }))),
-    ]);
+    const [name, author, summary, category, genres, translatedChapters] =
+      await Promise.all([
+        translateMetadata(rawName),
+        translateMetadata(rawAuthor),
+        translateMetadata(rawSummary),
+        translateMetadata(rawCategory),
+        translateMetadata(uniqueGenres.join(', ')),
+        Promise.all(
+          chapters.map(async chapter => ({
+            ...chapter,
+            name: (await translateMetadata(chapter.name)) || chapter.name,
+          })),
+        ),
+      ]);
+
+    const metadataLines = [
+      category ? 'Category: ' + category : '',
+      totalChapterCount !== undefined
+        ? 'Total chapters: ' + totalChapterCount.toLocaleString('en-US')
+        : '',
+      rawWordCount ? 'Word count: ' + rawWordCount : '',
+      'Preview: first ' +
+        translatedChapters.length +
+        (totalChapterCount !== undefined
+          ? ' of ' + totalChapterCount.toLocaleString('en-US') + ' chapters'
+          : ' chapters'),
+      'To download the full novel, open https://linktoepub.com/ and paste ' +
+        this.site +
+        path,
+    ].filter(Boolean);
 
     return {
       path,
       name: name || rawName || 'Untitled',
       cover: absoluteUrl(rawCover),
       author,
-      summary,
+      summary: [summary, metadataLines.join('\n')].filter(Boolean).join('\n\n'),
       genres,
       status: rawStatus,
       chapters: translatedChapters,
@@ -251,7 +312,7 @@ class AliceSWPlugin implements Plugin.PluginBase {
 
     const $ = loadHTML(await this.getPage(this.site + path));
     let content = $(
-      '#chapter-content, .chapter-content, .reader-content, [data-testid="chapter-content"]',
+      '[class*="ChapterContent_content"], #chapter-content, .chapter-content, .reader-content, [data-testid="chapter-content"]',
     ).first();
 
     if (!content.length) content = $('main article').first();
