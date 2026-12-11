@@ -1,0 +1,56 @@
+name: Validate AliceSW plugin
+
+on:
+  push:
+    paths:
+      - 'plugins/**'
+      - '.github/workflows/validate.yml'
+  pull_request:
+    paths:
+      - 'plugins/**'
+      - '.github/workflows/validate.yml'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out LNReader plugin toolchain
+        uses: actions/checkout@v4
+        with:
+          repository: LNReader/lnreader-plugins
+          ref: master
+          path: lnreader-plugins
+
+      - name: Check out AliceSW plugin source
+        uses: actions/checkout@v4
+        with:
+          path: alicesw-source
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: lnreader-plugins/package-lock.json
+
+      - name: Install official plugin toolchain
+        working-directory: lnreader-plugins
+        run: npm ci
+
+      - name: Add AliceSW plugin to the toolchain
+        run: cp alicesw-source/plugins/chinese/alicesw.ts lnreader-plugins/plugins/chinese/alicesw.ts
+
+      - name: Check formatting and lint
+        working-directory: lnreader-plugins
+        run: |
+          npx prettier --check plugins/chinese/alicesw.ts
+          npx eslint plugins/chinese/alicesw.ts
+
+      - name: Compile plugins
+        working-directory: lnreader-plugins
+        run: npm run build:compile
+
+      - name: Run live-site plugin check
+        working-directory: lnreader-plugins
+        run: npm run check:plugin -- plugins/chinese/alicesw.ts
