@@ -67,7 +67,7 @@ class AliceSWPlugin implements Plugin.PluginBase {
   id = 'alicesw';
   name = 'AliceSW';
   site = 'https://www.alicesw.com';
-  version = '0.2.0';
+  version = '0.2.1';
   icon = 'coverNotAvailable.webp';
   filters = undefined;
 
@@ -140,7 +140,13 @@ class AliceSWPlugin implements Plugin.PluginBase {
       novels.push({ name, path, cover });
     });
 
-    return novels;
+    // Translate listing titles too: these are displayed before parseNovel runs.
+    return Promise.all(
+      novels.map(async novel => ({
+        ...novel,
+        name: (await translateMetadata(novel.name)) || novel.name,
+      })),
+    );
   }
 
   async parseNovel(novelPath: string): Promise<Plugin.SourceNovel> {
