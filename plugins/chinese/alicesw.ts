@@ -164,7 +164,7 @@ class AliceSWPlugin implements Plugin.PluginBase {
     );
     // AliceSW's og:image is often the site's generic logo. The real book
     // cover is stored in the server-rendered initialBook.cover_url field.
-    const embeddedCover = html.match(/\\?"cover_url\\?"\\s*:\\s*\\?"([^"\\\\]+)\\?"/)?.[1];
+    const embeddedCover = html.match(/\\?"cover_url\\?"\s*:\s*\\?"([^"\\]+)\\?"/)?.[1];
     const coverId = embeddedCover?.match(/\\/api\\/v1\\/media\\/([^/?]+)/)?.[1];
     const rawCover = coverId
       ? 'https://img.321cdn.com/api/v1/media/t/480/' + coverId
@@ -288,7 +288,7 @@ class AliceSWPlugin implements Plugin.PluginBase {
         ),
       ]);
 
-    const wordCountMatch = rawWordCount?.match(/([\\d,.]+)\\s*(万)?字/);
+    const wordCountMatch = rawWordCount?.match(/([\d,.]+)\s*(万)?字/);
     const wordCount = wordCountMatch
       ? Math.round(
           Number(wordCountMatch[1].replace(/,/g, '')) *
