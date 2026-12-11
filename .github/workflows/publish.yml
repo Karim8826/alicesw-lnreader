@@ -41,7 +41,7 @@ jobs:
       - name: Build only the AliceSW plugin
         working-directory: toolchain
         run: |
-          find plugins -mindepth 2 -type f \( -name '*.ts' -o -name '*.js' \) ! -path 'plugins/chinese/alicesw.ts' -delete
+          find plugins -mindepth 2 -type f \\( -name '*.ts' -o -name '*.js' \\) ! -path 'plugins/chinese/alicesw.ts' -delete
           cp ../plugins/chinese/alicesw.ts plugins/chinese/alicesw.ts
           npm run build:compile
           USER_CONTENT_BASE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/plugins/v3.0.0" BRANCH="plugins/v3.0.0" npm run build:manifest
@@ -57,6 +57,6 @@ jobs:
           git checkout --orphan plugins/v3.0.0
           git rm -rf . >/dev/null 2>&1 || true
           cp -R /tmp/alicesw-publish/. .
-          git add -f .dist public/static .js/src
+          git add -f .dist static .js/src
           git commit -m "Publish AliceSW LNReader plugin"
           git push --force origin plugins/v3.0.0
