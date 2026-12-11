@@ -1,0 +1,62 @@
+name: Publish AliceSW for LNReader
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'plugins/**'
+      - '.github/workflows/publish.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check out the official LNReader plugin toolchain
+        uses: actions/checkout@v4
+        with:
+          repository: LNReader/lnreader-plugins
+          ref: master
+          path: toolchain
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: toolchain/package-lock.json
+
+      - name: Install toolchain dependencies
+        working-directory: toolchain
+        run: npm ci --omit=dev --ignore-scripts
+
+      - name: Build only the AliceSW plugin
+        working-directory: toolchain
+        run: |
+          find plugins -mindepth 2 -type f \\( -name '*.ts' -o -name '*.js' \\) ! -path 'plugins/chinese/alicesw.ts' -delete
+          cp ../plugins/chinese/alicesw.ts plugins/chinese/alicesw.ts
+          npm run build:compile
+          USER_CONTENT_BASE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/plugins/v3.0.0" BRANCH="plugins/v3.0.0" npm run build:manifest
+          mkdir -p .js/src/plugins
+          cp -R .js/plugins .js/src/
+          mkdir -p /tmp/alicesw-publish
+          cp -R .dist public/static .js/src /tmp/alicesw-publish/
+
+      - name: Publish installable repository manifest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan plugins/v3.0.0
+          git rm -rf . >/dev/null 2>&1 || true
+          cp -R /tmp/alicesw-publish/. .
+          git add -f .dist public/static .js/src
+          git commit -m "Publish AliceSW LNReader plugin"
+          git push --force origin plugins/v3.0.0
