@@ -67,7 +67,7 @@ class AliceSWPlugin implements Plugin.PluginBase {
   id = 'alicesw';
   name = 'AliceSW';
   site = 'https://www.alicesw.com';
-  version = '0.2.1';
+  version = '0.2.2';
   icon = 'coverNotAvailable.webp';
   filters = undefined;
 
@@ -161,9 +161,15 @@ class AliceSWPlugin implements Plugin.PluginBase {
         $('meta[property="og:title"]').attr('content') ||
         '',
     );
-    const rawCover =
-      $('meta[property="og:image"]').attr('content') ||
-      $('meta[name="twitter:image"]').attr('content');
+    // AliceSW's og:image is often the site's generic logo. The real book
+    // cover is stored in the server-rendered initialBook.cover_url field.
+    const embeddedCover = html.match(/\\?"cover_url\\?"\\s*:\\s*\\?"([^"\\\\]+)\\?"/)?.[1];
+    const coverId = embeddedCover?.match(/\\/api\\/v1\\/media\\/([^/?]+)/)?.[1];
+    const rawCover = coverId
+      ? 'https://img.321cdn.com/api/v1/media/t/480/' + coverId
+      : absoluteUrl(embeddedCover) ||
+        absoluteUrl($('meta[property="og:image"]').attr('content')) ||
+        absoluteUrl($('meta[name="twitter:image"]').attr('content'));
 
     const credits = $('div[class*="page_credit"]');
     const rawAuthor = cleanText(
@@ -226,11 +232,10 @@ class AliceSWPlugin implements Plugin.PluginBase {
         ? NovelStatus.Ongoing
         : NovelStatus.Unknown;
 
-    // AliceSW server-renders a small initial chapter window. This source is
-    // intentionally a discovery/preview plugin, so expose only three chapters.
+    // AliceSW server-renders the first ten chapters in its initial page payload.
     const chapters: Plugin.ChapterItem[] = [];
     $('a[class*="ChapterList_row"][href^="/read/"]')
-      .slice(0, 3)
+      .slice(0, 10)
       .each((index, element) => {
         const link = $(element);
         const chapterPath = link.attr('href')?.trim();
@@ -282,20 +287,29 @@ class AliceSWPlugin implements Plugin.PluginBase {
         ),
       ]);
 
+    const wordCountMatch = rawWordCount?.match(/([\\d,.]+)\\s*(万)?字/);
+    const wordCount = wordCountMatch
+      ? Math.round(
+          Number(wordCountMatch[1].replace(/,/g, '')) *
+            (wordCountMatch[2] ? 10000 : 1),
+        ).toLocaleString('en-US') + ' words'
+      : rawWordCount;
+    const novelUrl = this.site + path;
+
     const metadataLines = [
       category ? 'Category: ' + category : '',
       totalChapterCount !== undefined
         ? 'Total chapters: ' + totalChapterCount.toLocaleString('en-US')
         : '',
-      rawWordCount ? 'Word count: ' + rawWordCount : '',
+      wordCount ? 'Word count: ' + wordCount : '',
       'Preview: first ' +
         translatedChapters.length +
         (totalChapterCount !== undefined
           ? ' of ' + totalChapterCount.toLocaleString('en-US') + ' chapters'
           : ' chapters'),
-      'To download the full novel, open https://linktoepub.com/ and paste ' +
-        this.site +
-        path,
+      'Full novel download: https://linktoepub.com/',
+      'AliceSW novel URL (long-press this line to copy):',
+      novelUrl,
     ].filter(Boolean);
 
     return {
@@ -307,6 +321,10 @@ class AliceSWPlugin implements Plugin.PluginBase {
       genres,
       status: rawStatus,
       chapters: translatedChapters,
+      info: [
+        { label: 'LinkToEpub', value: 'https://linktoepub.com/' },
+        { label: 'AliceSW URL', value: novelUrl },
+      ],
     };
   }
 
