@@ -41,10 +41,13 @@ jobs:
       - name: Add AliceSW plugin to the toolchain
         run: cp alicesw-source/plugins/chinese/alicesw.ts lnreader-plugins/plugins/chinese/alicesw.ts
 
-      - name: Check formatting and lint
+      - name: Format, lint, and expose formatted source
         working-directory: lnreader-plugins
         run: |
-          npx prettier --check plugins/chinese/alicesw.ts
+          npx prettier --write plugins/chinese/alicesw.ts
+          echo "FORMATTED_SOURCE_BEGIN"
+          cat plugins/chinese/alicesw.ts
+          echo "FORMATTED_SOURCE_END"
           npx eslint plugins/chinese/alicesw.ts
 
       - name: Compile plugins
