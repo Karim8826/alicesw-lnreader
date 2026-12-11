@@ -155,7 +155,8 @@ class AliceSWPlugin implements Plugin.PluginBase {
       throw new Error('[AliceSW] Invalid novel path: ' + novelPath);
     }
 
-    const $ = loadHTML(await this.getPage(this.site + path));
+    const html = await this.getPage(this.site + path);
+    const $ = loadHTML(html);
     const rawName = cleanText(
       $('h1[class*="page_title"]').first().text() ||
         $('meta[property="og:title"]').attr('content') ||
