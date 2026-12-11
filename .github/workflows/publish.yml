@@ -48,7 +48,10 @@ jobs:
           mkdir -p .js/src
           cp -R .js/plugins .js/src/plugins
           mkdir -p /tmp/alicesw-publish
-          cp -R .dist public/static .js/src /tmp/alicesw-publish/
+          mkdir -p /tmp/alicesw-publish/.js
+          cp -R .dist /tmp/alicesw-publish/
+          cp -R public/static /tmp/alicesw-publish/static
+          cp -R .js/src /tmp/alicesw-publish/.js/src
 
       - name: Publish installable repository manifest
         run: |
