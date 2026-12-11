@@ -68,7 +68,7 @@ class AliceSWPlugin implements Plugin.PluginBase {
   name = 'AliceSW';
   site = 'https://www.alicesw.com';
   version = '0.2.0';
-  icon = 'siteNotAvailable.png';
+  icon = 'coverNotAvailable.webp';
   filters = undefined;
 
   private readonly requestHeaders = {
