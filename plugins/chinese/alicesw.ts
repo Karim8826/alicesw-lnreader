@@ -1,4 +1,5 @@
 import { fetchText, fetchViaWebview } from '@libs/fetch';
+import { FilterTypes, Filters } from '@libs/filterInputs';
 import { Plugin } from '@/types/plugin';
 import { load as loadHTML } from 'cheerio';
 import { NovelStatus } from '@libs/novelStatus';
@@ -67,9 +68,19 @@ class AliceSWPlugin implements Plugin.PluginBase {
   id = 'alicesw';
   name = 'AliceSW';
   site = 'https://www.alicesw.com';
-  version = '0.2.4';
+  version = '0.2.5';
   icon = 'coverNotAvailable.webp';
-  filters = undefined;
+  filters = {
+    order: {
+      label: 'Browse order',
+      options: [
+        { label: 'Recently updated', value: 'latest' },
+        { label: 'Popular', value: 'popular' },
+      ],
+      type: FilterTypes.Picker,
+      value: 'latest',
+    },
+  } satisfies Filters;
 
   private readonly requestHeaders = {
     headers: {
@@ -87,7 +98,11 @@ class AliceSWPlugin implements Plugin.PluginBase {
     _options: Plugin.PopularNovelsOptions<typeof this.filters>,
   ): Promise<Plugin.NovelItem[]> {
     const page = Math.max(1, Math.floor(pageNo || 1));
-    const url = this.site + '/search?sort=latest&page=' + page;
+    const order = _options.filters?.order?.value || 'latest';
+    const url =
+      order === 'popular'
+        ? this.site + '/rankings?page=' + page
+        : this.site + '/search?sort=latest&page=' + page;
     return this.parseNovelCards(await this.getPage(url));
   }
 
@@ -392,11 +407,11 @@ class AliceSWPlugin implements Plugin.PluginBase {
       return paragraphs.map(paragraph => '<p>' + paragraph + '</p>').join('\n');
     }
 
-    const html = (content.html() || '').trim();
+    const contentHtml = (content.html() || '').trim();
     if (cleanText(content.text()).length < 100) {
       throw new Error('[AliceSW] No readable chapter content found');
     }
-    return html;
+    return contentHtml;
   }
 
   resolveUrl = (path: string) =>
